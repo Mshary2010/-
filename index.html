@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ورد الطلب</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef2f1;--card:#fff;--ink:#14282f;--mute:#5b7077;--line:#d3dedd;--lapis:#123f52;--on:#fff;--gold:#b98a24;--leaf:#e8c56a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c171c;--card:#14242b;--ink:#e6eeec;--mute:#93a9ae;--line:#274049;--lapis:#0f3444;--gold:#dcb457}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 Tajawal,Tahoma,sans-serif}
+main{max-width:34rem;margin:auto;padding:12px}
+h1,h2{font-family:Amiri,serif;line-height:1.4}
+h2{font-size:1.35rem;margin:22px 0 8px}
+header{background:var(--lapis);color:var(--on);border:1px solid var(--leaf);outline:4px solid var(--lapis);border-radius:120px 120px 14px 14px;text-align:center;padding:22px 12px 14px;margin:4px}
+.seal{width:132px;height:132px;margin:8px auto;position:relative;display:grid;place-items:center}
+.seal i{position:absolute;inset:18px;border:2px solid var(--leaf);background:conic-gradient(var(--leaf) var(--p,0%),transparent 0);opacity:.45}
+.seal i+i{transform:rotate(45deg)}
+.seal b{position:relative;font-size:1.6rem;background:var(--lapis);border-radius:50%;width:80px;height:80px;display:grid;place-items:center}
+nav{display:flex;justify-content:space-between;align-items:center}
+button,input{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;min-width:0}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:16px}
+#days button{padding:6px 0;font-size:.75rem;line-height:1.7}
+#days b{display:block;font-size:.85rem}
+#days [aria-pressed=true]{background:var(--lapis);color:var(--on);border-color:var(--leaf)}
+.item{background:var(--card);border-bottom:1px solid var(--line);border-right:4px solid var(--gold);padding:12px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row span:first-child{flex:1;font-weight:700}
+.item input{width:5.5rem;text-align:center}
+.bar{height:6px;background:var(--line);margin-top:10px}
+.bar i{display:block;height:100%;background:var(--gold)}
+.wrap{overflow-x:auto;background:var(--card)}
+table{width:100%;border-collapse:collapse;font-size:.9rem;text-align:center}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line)}
+tfoot{font-weight:700;border-top:3px double var(--gold)}
+.edit{display:flex;gap:6px;margin-bottom:6px}
+.edit input:first-child{flex:1}
+.edit input[type=number]{width:4.5rem}
+.backup{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+small{color:var(--mute)}header small{color:#cfe0e3}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>ورد الطلب</h1>
+<div class="seal"><i></i><i></i><b id="total">0%</b></div>
+<div id="sum"></div>
+<nav><button id="prev">السابق</button><small id="week"></small><button id="next">التالي</button></nav>
+</header>
+<div id="days"></div>
+<h2 id="dayTitle"></h2>
+<div id="today"></div>
+<h2>حصاد الأسبوع</h2>
+<div class="wrap"><table><thead><tr><th>الورد</th><th>المنجز</th><th>المطلوب</th><th>النسبة</th></tr></thead><tbody id="rows"></tbody><tfoot id="foot"></tfoot></table></div>
+<h2>تعديل الأوراد</h2>
+<small>الاسم ثم الدقائق اليومية. التعديل يشمل هذا الأسبوع وما يُنشأ بعده.</small>
+<div id="edit"></div>
+<button id="add">إضافة ورد</button>
+<h2>النسخ الاحتياطي</h2>
+<small>يُحفظ تلقائيًا على هذا المتصفح، ويمكنك تنزيل نسخة أو استعادتها.</small>
+<div class="backup">
+  <button id="exportBtn">تصدير نسخة (JSON)</button>
+  <button id="importBtn">استيراد نسخة</button>
+  <input id="importFile" type="file" accept="application/json" hidden>
+</div>
+<p><small id="status">جاهز</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const NAMES=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+const key=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const now=new Date();now.setHours(12,0,0,0);
+let day=(now.getDay()+1)%7;
+const start=new Date(now);start.setDate(now.getDate()-day);
+let offset=0,weeks={};
+const DEF=[{id:'read',n:'القراءة',m:60},{id:'bulugh',n:'متن بلوغ المرام',m:20}];
+const wkey=()=>{const d=new Date(start);d.setDate(d.getDate()+offset*7);return key(d)};
+function week(){
+ const k=wkey();
+ if(!weeks[k]){const old=Object.keys(weeks).filter(x=>x<k).sort().pop();
+  weeks[k]={items:(old?weeks[old].items:DEF).map(i=>({...i})),log:{}};}
+ return weeks[k];
+}
+function save(){
+ try{
+  localStorage.setItem('wird',JSON.stringify(weeks));
+  $('status').textContent='محفوظ في هذا المتصفح';
+ }catch(e){$('status').textContent='تعذّر الحفظ محليًا'}
+}
+const get=(i,d)=>(week().log[i.id]||[])[d]||0;
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const dur=m=>{const h=Math.floor(m/60),r=m%60;return h?h+' س'+(r?' '+r+' د':''):r+' د'};
+const el=(t,text,cls)=>{const e=document.createElement(t);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+function totals(){
+ const items=week().items;let done=0,cred=0,goal=0;
+ $('rows').replaceChildren(...items.map(i=>{
+  let a=0,c=0;for(let d=0;d<7;d++){a+=get(i,d);c+=Math.min(get(i,d),i.m)}
+  done+=a;cred+=c;goal+=i.m*7;
+  const tr=el('tr');[i.n,dur(a),dur(i.m*7),pct(c,i.m*7)+'%'].forEach(x=>tr.append(el('td',x)));return tr}));
+ const tr=el('tr');['المجموع',dur(done),dur(goal),pct(cred,goal)+'%'].forEach(x=>tr.append(el('td',x)));$('foot').replaceChildren(tr);
+ $('total').textContent=pct(cred,goal)+'%';
+ document.querySelector('.seal').style.setProperty('--p',pct(cred,goal)+'%');
+ $('sum').textContent='أنجزت '+dur(done)+' من '+dur(goal);
+ [...$('days').children].forEach((b,d)=>{let c=0,g=0;items.forEach(i=>{c+=Math.min(get(i,d),i.m);g+=i.m});b.lastChild.textContent=pct(c,g)+'%'});
+}
+function set(i,v){(week().log[i.id]||=[0,0,0,0,0,0,0])[day]=Math.max(0,Math.min(1440,Math.round(+v)||0));totals();save()}
+function render(){
+ const w=week();
+ $('week').textContent='أسبوع '+wkey();
+ $('days').replaceChildren(...NAMES.map((n,d)=>{const b=el('button',n);b.setAttribute('aria-pressed',d===day);b.append(el('b'));b.onclick=()=>{day=d;render()};return b}));
+ $('dayTitle').textContent='ورد يوم '+NAMES[day];
+ $('today').replaceChildren(...w.items.map(i=>{
+  const box=el('div',null,'item'),row=el('div',null,'row'),inp=el('input'),full=el('button','أتممت'),bar=el('div',null,'bar'),fill=el('i'),p=el('small');
+  const show=()=>{fill.style.width=Math.min(100,pct(get(i,day),i.m))+'%';p.textContent='من '+i.m+' دقيقة، '+Math.min(100,pct(get(i,day),i.m))+'%'};
+  inp.type='number';inp.inputMode='numeric';inp.min=0;inp.placeholder='دقائق';inp.value=get(i,day)||'';inp.setAttribute('aria-label','دقائق '+i.n);
+  inp.oninput=()=>{set(i,inp.value);show()};
+  full.onclick=()=>{inp.value=i.m;set(i,i.m);show()};
+  row.append(el('span',i.n),inp,full);bar.append(fill);box.append(row,bar,p);show();return box}));
+ $('edit').replaceChildren(...w.items.map(i=>{
+  const r=el('div',null,'edit'),n=el('input'),m=el('input'),x=el('button','حذف');
+  n.value=i.n;m.type='number';m.min=1;m.value=i.m;
+  n.onchange=()=>{i.n=n.value.trim()||i.n;save();render()};
+  m.onchange=()=>{i.m=Math.max(1,Math.min(1440,Math.round(+m.value)||i.m));save();render()};
+  x.onclick=()=>{if(x.textContent==='حذف'){x.textContent='تأكيد الحذف';return}w.items=w.items.filter(y=>y!==i);save();render()};
+  r.append(n,m,x);return r}));
+ totals();
+}
+$('add').onclick=()=>{week().items.push({id:'i'+Date.now(),n:'ورد جديد',m:30});save();render()};
+$('prev').onclick=()=>{offset--;render()};
+$('next').onclick=()=>{offset++;render()};
+$('exportBtn').onclick=()=>{
+ const blob=new Blob([JSON.stringify(weeks,null,2)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wird-backup.json';a.click();
+};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=e=>{
+ const f=e.target.files[0];if(!f)return;
+ const r=new FileReader();
+ r.onload=()=>{try{weeks=JSON.parse(r.result)||{};save();render();$('status').textContent='تم استيراد النسخة'}catch(err){$('status').textContent='ملف غير صالح'}};
+ r.readAsText(f);
+};
+try{weeks=JSON.parse(localStorage.getItem('wird'))||{}}catch(e){}
+$('status').textContent='محفوظ في هذا المتصفح';
+render();
+</script>
+</body>
+</html>
